@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.codex-logs/
+apps/backend/prisma/dev.db
+apps/backend/dist/
+apps/web/dist/
+*.tsbuildinfo

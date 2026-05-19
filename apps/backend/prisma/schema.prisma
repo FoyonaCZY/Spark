@@ -1,0 +1,198 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum CreditRating {
+  S
+  A
+  B
+  C
+  D
+}
+
+enum ZoneType {
+  GLOBAL
+  LBS
+  IDENTITY
+  INTEREST
+}
+
+enum TaskStatus {
+  DRAFT
+  PUBLISHED
+  MATCHED
+  IN_CONTRACT
+  COMPLETED
+  CANCELLED
+}
+
+enum ConversationStatus {
+  OPEN
+  CLOSED
+}
+
+enum SenderType {
+  USER
+  AGENT
+  SYSTEM
+}
+
+enum ContractStatus {
+  DRAFT
+  PENDING_SIGN
+  ACTIVE
+  DISPUTED
+  SETTLED
+  CANCELLED
+}
+
+model User {
+  id              String           @id @default(cuid())
+  phone           String           @unique
+  name            String
+  starSandBalance Int              @default(150)
+  creditRating    CreditRating     @default(A)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  auras           AuraTag[]
+  tasks           Task[]           @relation("TaskCreator")
+  buyerContracts  Contract[]       @relation("BuyerContracts")
+  sellerContracts Contract[]       @relation("SellerContracts")
+  ledgerEntries   StarSandLedger[]
+  userZones       UserZone[]
+  buyerChats      Conversation[]   @relation("BuyerConversations")
+  sellerChats     Conversation[]   @relation("SellerConversations")
+  messages        Message[]
+  taskMatches     TaskMatch[]
+}
+
+model AuraTag {
+  id             String   @id @default(cuid())
+  userId         String
+  domain         String
+  level          Int      @default(0)
+  completedCount Int      @default(0)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Zone {
+  id           String          @id @default(cuid())
+  code         String          @unique
+  name         String
+  type         ZoneType
+  requiresJoin Boolean         @default(false)
+  pledgeAmount Int             @default(0)
+  broadcasts   TaskBroadcast[]
+  users        UserZone[]
+}
+
+model UserZone {
+  id       String   @id @default(cuid())
+  userId   String
+  zoneId   String
+  joinedAt DateTime @default(now())
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  zone     Zone     @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, zoneId])
+}
+
+model Task {
+  id             String          @id @default(cuid())
+  creatorId      String
+  title          String
+  description    String
+  aiRewritten    String?
+  budgetRmb      Int
+  deadline       String
+  location       String
+  status         TaskStatus      @default(PUBLISHED)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  creator        User            @relation("TaskCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  broadcasts     TaskBroadcast[]
+  matches        TaskMatch[]
+  contracts      Contract[]
+  conversations  Conversation[]
+}
+
+model TaskBroadcast {
+  id        String   @id @default(cuid())
+  taskId     String
+  zoneId     String
+  extraCost  Int     @default(0)
+  createdAt  DateTime @default(now())
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  zone       Zone     @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+}
+
+model TaskMatch {
+  id      String  @id @default(cuid())
+  taskId  String
+  userId  String
+  score   Int
+  reason  String
+  section String
+  task    Task    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Conversation {
+  id        String             @id @default(cuid())
+  taskId    String?
+  buyerId   String
+  sellerId  String
+  status    ConversationStatus @default(OPEN)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  task      Task?              @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  buyer     User               @relation("BuyerConversations", fields: [buyerId], references: [id], onDelete: Cascade)
+  seller    User               @relation("SellerConversations", fields: [sellerId], references: [id], onDelete: Cascade)
+  messages  Message[]
+  contracts Contract[]
+}
+
+model Message {
+  id             String     @id @default(cuid())
+  conversationId String
+  senderType     SenderType
+  senderId       String?
+  content        String
+  createdAt      DateTime   @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User?      @relation(fields: [senderId], references: [id], onDelete: SetNull)
+}
+
+model Contract {
+  id             String         @id @default(cuid())
+  conversationId String
+  taskId         String
+  buyerId        String
+  sellerId       String
+  amountRmb      Int
+  deadline       String
+  location       String
+  status         ContractStatus @default(PENDING_SIGN)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  conversation   Conversation   @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  task           Task           @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  buyer          User           @relation("BuyerContracts", fields: [buyerId], references: [id], onDelete: Cascade)
+  seller         User           @relation("SellerContracts", fields: [sellerId], references: [id], onDelete: Cascade)
+}
+
+model StarSandLedger {
+  id        String   @id @default(cuid())
+  userId    String
+  delta     Int
+  reason    String
+  refType   String?
+  refId     String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

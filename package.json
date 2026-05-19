@@ -1,0 +1,20 @@
+{
+  "name": "spark-monorepo",
+  "private": true,
+  "version": "1.0.0",
+  "packageManager": "pnpm@10.17.1",
+  "pnpm": {
+    "overrides": {
+      "vite": "6.3.5"
+    }
+  },
+  "scripts": {
+    "setup": "pnpm --filter @spark/backend run prisma:generate && pnpm --filter @spark/backend run prisma:push && pnpm --filter @spark/backend run prisma:seed",
+    "dev": "pnpm -r --parallel --filter @spark/backend --filter @spark/web run dev",
+    "dev:backend": "pnpm --filter @spark/backend run dev",
+    "dev:web": "pnpm --filter @spark/web run dev",
+    "build": "pnpm -r --filter @spark/backend --filter @spark/web run build",
+    "test": "pnpm --filter @spark/backend run test",
+    "test:backend": "pnpm --filter @spark/backend run test"
+  }
+}
